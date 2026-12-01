@@ -79,8 +79,9 @@ private class TreeBuilder<T>(val name: String) {
  * - Loose audio files in a directory are one book (the directory) unless
  *   - one lone m4b/m4a sits next to files of other formats: the same book twice, so the
  *     lone file is the book and the others are left out, or
- *   - they are all book-sized (m4b, or at least 200 MB) and their names share no
- *     leading words: separate books, one per file.
+ *   - they are all book-sized (an m4b of at least 30 MB, or any file of at least 200 MB)
+ *     and their names share no leading words: separate books, one per file. The m4b floor
+ *     keeps a book split into one small m4b per chapter (`001 - Loomings.m4b`) together.
  * - A directory with both loose audio and audio subdirectories: book-sized loose files
  *   are books of their own and the subdirectories are analyzed on their own; otherwise
  *   the loose files are the main book and the subdirectories are its extras, so the
@@ -267,7 +268,7 @@ private class LayoutAnalyzer<T> {
     if (isDirectory) children.orEmpty().any { !it.name.startsWith('.') && it.hasAudio() } else isAudio()
   }
 
-  private fun LayoutNode<T>.isBookSized() = extension() == "m4b" || size >= BOOK_SIZED_BYTES
+  private fun LayoutNode<T>.isBookSized() = size >= BOOK_SIZED_BYTES || (extension() == "m4b" && size >= BOOK_SIZED_M4B_BYTES)
 
   /** A disc or part of a book: no audio-bearing subdirectories of its own, and a name like `CD 2`. */
   private fun LayoutNode<T>.isPartFolder(): Boolean {
@@ -279,6 +280,9 @@ private class LayoutAnalyzer<T> {
 
   private companion object {
     const val BOOK_SIZED_BYTES = 200_000_000L
+
+    /** About an hour at 64 kbps. Per-chapter m4bs of a long book stay under it; whole books rarely do. */
+    const val BOOK_SIZED_M4B_BYTES = 30_000_000L
     val CONTAINER_FORMATS = setOf("m4b", "m4a")
     val IMAGE_FORMATS = setOf("jpg", "jpeg", "png", "webp")
     val PART_FOLDER = Regex(

@@ -105,9 +105,39 @@ class BookLayoutTest {
 
   @Test
   fun unrelatedBookSizedFilesAreSeparateBooks() {
-    val books = detectBooks(dir("Audiobooks", dir("Wilson", file("01 - Spin.m4b"), file("02 - Axis.m4b"), file("03 - Vortex.m4b"))))
+    val books =
+      detectBooks(
+        dir(
+          "Audiobooks",
+          dir(
+            "Wilson",
+            file("01 - Spin.m4b", 300 * mb),
+            file("02 - Axis.m4b", 250 * mb),
+            file(
+              "03 - Vortex.m4b",
+              40 * mb,
+            ),
+          ),
+        ),
+      )
     assertEquals(listOf("Spin", "Axis", "Vortex"), books.map { it.title })
     assertEquals(listOf("Wilson/01 - Spin.m4b", "Wilson/02 - Axis.m4b", "Wilson/03 - Vortex.m4b"), books.map { it.path.joinToString("/") })
+  }
+
+  @Test
+  fun smallM4bPerChapterIsOneBook() {
+    val chapters = listOf("Loomings", "The Carpet-Bag", "The Spouter-Inn", "The Counterpane", "Breakfast")
+      .mapIndexed { i, name -> file("%03d - %s.m4b".format(i + 1, name), (2 + 5 * i) * mb) }
+    val books = detectBooks(
+      dir(
+        "!THE ARK!",
+        dir("1.Core Texts", dir("Herman Melville - Moby-Dick (Anthony Heald)", *chapters.toTypedArray(), file("cover.jpg"))),
+      ),
+    )
+    assertEquals(
+      listOf("1.Core Texts/Herman Melville - Moby-Dick (Anthony Heald) | Herman Melville | Moby-Dick | 5"),
+      books.summary(),
+    )
   }
 
   @Test
@@ -131,7 +161,10 @@ class BookLayoutTest {
   @Test
   fun bookFileNextToABookFolder() {
     val books = detectBooks(
-      dir("Audiobooks", dir("Virgil", file("The Aeneid (Course).m4b"), dir("The Aeneid", file("The Aeneid.m4b"), file("The Aeneid.cue")))),
+      dir(
+        "Audiobooks",
+        dir("Virgil", file("The Aeneid (Course).m4b", 300 * mb), dir("The Aeneid", file("The Aeneid.m4b"), file("The Aeneid.cue"))),
+      ),
     )
     assertEquals(
       listOf("Virgil/The Aeneid | Virgil | The Aeneid | 1", "Virgil/The Aeneid (Course).m4b | Virgil | The Aeneid (Course) | 1"),
