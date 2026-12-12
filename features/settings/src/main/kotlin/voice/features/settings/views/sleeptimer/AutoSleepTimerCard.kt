@@ -11,7 +11,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,34 +47,45 @@ internal fun AutoSleepTimerCard(
           setAutoSleepTime = listener::setAutoSleepTimerEnd,
         )
       }
-      val textAlpha = if (viewState.enabled) 1f else 0.38f
-      ListItem(
-        modifier = Modifier
-          .padding(start = 36.dp)
-          .clickable(enabled = viewState.enabled) {
-            listener.setResetSleepTimerOnPlaybackInteraction(!viewState.resetOnPlaybackInteraction)
-          },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        supportingContent = {
-          Text(
-            text = stringResource(StringsR.string.settings_sleep_reset_summary),
-            modifier = Modifier.alpha(textAlpha),
-          )
-        },
-        trailingContent = {
-          Switch(
-            checked = viewState.resetOnPlaybackInteraction,
-            enabled = viewState.enabled,
-            onCheckedChange = listener::setResetSleepTimerOnPlaybackInteraction,
-          )
-        },
-      ) {
-        Text(
-          text = stringResource(StringsR.string.settings_sleep_reset_title),
-          modifier = Modifier.alpha(textAlpha),
-        )
-      }
+      // The resets apply to every timed countdown, manual or automatic, so they stay usable while
+      // the automatic timer is off.
+      SleepTimerResetRow(
+        title = stringResource(StringsR.string.settings_sleep_reset_title),
+        summary = stringResource(StringsR.string.settings_sleep_reset_summary),
+        checked = viewState.resetOnPlaybackInteraction,
+        onCheckedChange = listener::setResetSleepTimerOnPlaybackInteraction,
+      )
+      SleepTimerResetRow(
+        title = stringResource(StringsR.string.settings_sleep_reset_motion_title),
+        summary = stringResource(StringsR.string.settings_sleep_reset_motion_summary),
+        checked = viewState.resetOnMotion,
+        onCheckedChange = listener::setResetSleepTimerOnMotion,
+      )
     }
+  }
+}
+
+@Composable
+private fun SleepTimerResetRow(
+  title: String,
+  summary: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+) {
+  ListItem(
+    modifier = Modifier
+      .padding(start = 36.dp)
+      .clickable { onCheckedChange(!checked) },
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    supportingContent = { Text(summary) },
+    trailingContent = {
+      Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+      )
+    },
+  ) {
+    Text(title)
   }
 }
 

@@ -21,6 +21,10 @@ public data class SleepTimerPreference(
   @Serializable(with = LocalTimeSerializer::class)
   val autoSleepEndTime: LocalTime,
   val resetOnPlaybackInteraction: Boolean = false,
+  /**
+   * If a running countdown restarts when the accelerometer detects that the device moved
+   */
+  val resetOnMotion: Boolean = false,
 ) {
 
   public companion object {

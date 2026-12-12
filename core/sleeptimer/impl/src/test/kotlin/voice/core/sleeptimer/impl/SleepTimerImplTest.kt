@@ -20,6 +20,7 @@ import voice.core.logging.api.LogWriter
 import voice.core.logging.api.Logger
 import voice.core.playback.PlayerController
 import voice.core.playback.playstate.PlayStateManager
+import voice.core.sleeptimer.MotionDetector
 import voice.core.sleeptimer.ShakeDetector
 import voice.core.sleeptimer.SleepTimer
 import voice.core.sleeptimer.SleepTimerImpl
@@ -27,6 +28,7 @@ import voice.core.sleeptimer.SleepTimerMode
 import voice.core.sleeptimer.SleepTimerState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,12 +43,31 @@ private class TestShakeDetector : ShakeDetector {
   }
 }
 
+private class TestMotionDetector : MotionDetector {
+  var listening = false
+    private set
+  private val moves = Channel<Unit>(capacity = Channel.UNLIMITED)
+  override suspend fun detect() {
+    listening = true
+    try {
+      moves.receive()
+    } finally {
+      listening = false
+    }
+  }
+
+  fun move() {
+    moves.trySend(Unit)
+  }
+}
+
 class SleepTimerImplTest {
 
   private val playStateManager = PlayStateManager().apply {
     playState = PlayStateManager.PlayState.Playing
   }
   private val shakeDetector = TestShakeDetector()
+  private val motionDetector = TestMotionDetector()
   private val sleepTimerPreferenceStore = MemoryDataStore(SleepTimerPreference.Default)
   private val setVolumeSlots = mutableListOf<Float>()
   private val playerController = mockk<PlayerController> {
@@ -72,6 +93,7 @@ class SleepTimerImplTest {
     sleepTimer = SleepTimerImpl(
       playStateManager,
       shakeDetector,
+      motionDetector,
       sleepTimerPreferenceStore,
       playerController,
       fadeOutStore,
@@ -228,6 +250,47 @@ class SleepTimerImplTest {
     runCurrent()
     assertEquals(SleepTimerState.Disabled, sleepTimer.state.value)
     advanceTimeBy(SleepTimerImpl.SHAKE_TO_RESET_TIME)
+  }
+
+  @Test
+  fun `motion restarts countdown when enabled`() = testScope.runTest {
+    sleepTimerPreferenceStore.updateData { it.copy(resetOnMotion = true) }
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(30.seconds))
+    advanceTimeBy(SleepTimerImpl.MOTION_RESET_COOLDOWN + 5.seconds)
+    runCurrent()
+    assertTrue(motionDetector.listening)
+
+    motionDetector.move()
+    runCurrent()
+    assertEquals(SleepTimerState.Enabled.WithDuration(30.seconds), sleepTimer.state.value)
+
+    // the restarted countdown listens again after its cooldown
+    advanceTimeBy(SleepTimerImpl.MOTION_RESET_COOLDOWN + 1.seconds)
+    runCurrent()
+    assertTrue(motionDetector.listening)
+    sleepTimer.disable()
+    runCurrent()
+    assertFalse(motionDetector.listening)
+  }
+
+  @Test
+  fun `motion is ignored while paused or when disabled`() = testScope.runTest {
+    sleepTimer.enable(SleepTimerMode.TimedWithDuration(30.seconds))
+    advanceTimeBy(SleepTimerImpl.MOTION_RESET_COOLDOWN + 5.seconds)
+    runCurrent()
+    assertFalse(motionDetector.listening)
+
+    sleepTimerPreferenceStore.updateData { it.copy(resetOnMotion = true) }
+    playStateManager.playState = PlayStateManager.PlayState.Paused
+    advanceTimeBy(SleepTimerImpl.MOTION_RESET_COOLDOWN + 5.seconds)
+    runCurrent()
+    assertFalse(motionDetector.listening)
+
+    playStateManager.playState = PlayStateManager.PlayState.Playing
+    advanceTimeBy(SleepTimerImpl.MOTION_RESET_COOLDOWN + 1.seconds)
+    runCurrent()
+    assertTrue(motionDetector.listening)
+    sleepTimer.disable()
   }
 
   companion object {

@@ -54,6 +54,7 @@ data class SettingsViewState(
     val startTime: LocalTime,
     val endTime: LocalTime,
     val resetOnPlaybackInteraction: Boolean = false,
+    val resetOnMotion: Boolean = false,
   ) {
     companion object {
       fun preview(): AutoSleepTimerViewState {

@@ -105,6 +105,7 @@ class SettingsViewModel(
         startTime = autoSleepTimer.autoSleepStartTime,
         endTime = autoSleepTimer.autoSleepEndTime,
         resetOnPlaybackInteraction = autoSleepTimer.resetOnPlaybackInteraction,
+        resetOnMotion = autoSleepTimer.resetOnMotion,
       ),
       analyticsEnabled = analyticsEnabled,
       showAnalyticSetting = appInfoProvider.analyticsIncluded,
@@ -223,6 +224,12 @@ class SettingsViewModel(
   override fun setResetSleepTimerOnPlaybackInteraction(checked: Boolean) {
     mainScope.launch {
       sleepTimerPreferenceStore.updateData { it.copy(resetOnPlaybackInteraction = checked) }
+    }
+  }
+
+  override fun setResetSleepTimerOnMotion(checked: Boolean) {
+    mainScope.launch {
+      sleepTimerPreferenceStore.updateData { it.copy(resetOnMotion = checked) }
     }
   }
 
